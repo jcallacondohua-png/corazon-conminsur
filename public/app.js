@@ -45,7 +45,14 @@ const DEFAULT_CONFIG = {
     { url: './media/foto8.jpg', caption: 'Recuerdo 8' },
     { url: './media/foto9.jpg', caption: 'Recuerdo 9' },
     { url: './media/foto10.jpg', caption: 'Recuerdo 10' },
-    { url: './media/foto11.jpg', caption: 'Recuerdo 11' }
+    { url: './media/foto11.jpg', caption: 'Recuerdo 11' },
+    { url: './media/foto12.heic', caption: 'Recuerdo 12' },
+    { url: './media/foto13.heic', caption: 'Recuerdo 13' },
+    { url: './media/foto14.heic', caption: 'Recuerdo 14' },
+    { url: './media/foto15.heic', caption: 'Recuerdo 15' },
+    { url: './media/foto16.heic', caption: 'Recuerdo 16' },
+    { url: './media/foto17.heic', caption: 'Recuerdo 17' },
+    { url: './media/foto18.heic', caption: 'Recuerdo 18' }
   ],
   videos: [],
   letterTitle: 'Para ti en este Año Nuevo',
@@ -366,15 +373,32 @@ function rebuildOrbitItems() {
 }
 rebuildOrbitItems();
 
+const resolvedUrlCache = new Map();
+async function resolveImageUrl(url) {
+  if (resolvedUrlCache.has(url)) return resolvedUrlCache.get(url);
+  if (/\.hei[cf]($|\?)/i.test(url) && window.heic2any) {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const converted = await window.heic2any({ blob, toType: 'image/jpeg', quality: 0.88 });
+      const out = URL.createObjectURL(Array.isArray(converted) ? converted[0] : converted);
+      resolvedUrlCache.set(url, out);
+      return out;
+    } catch {}
+  }
+  return url;
+}
+
 // Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
 const slotLoader = new THREE.TextureLoader();
-setInterval(() => {
+setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
   const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
   const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
-  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  const finalUrl = await resolveImageUrl(nextPhoto.url);
+  slotMesh.material.map = slotLoader.load(finalUrl);
   slotMesh.material.needsUpdate = true;
-  slotMesh.userData.photo = nextPhoto;
+  slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
   nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
 }, 4000);
@@ -633,15 +657,32 @@ function syncDrawerInputs() {
     row.innerHTML = `<img src="${p.url}" /><span>${p.caption || 'Foto ' + (idx + 1)}</span><button class="btn" style="padding:3px 8px;">&times;</button>`;
     row.querySelector('button').onclick = () => { config.photos.splice(idx, 1); saveConfig(); rebuildOrbitItems();
 
+const resolvedUrlCache = new Map();
+async function resolveImageUrl(url) {
+  if (resolvedUrlCache.has(url)) return resolvedUrlCache.get(url);
+  if (/\.hei[cf]($|\?)/i.test(url) && window.heic2any) {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const converted = await window.heic2any({ blob, toType: 'image/jpeg', quality: 0.88 });
+      const out = URL.createObjectURL(Array.isArray(converted) ? converted[0] : converted);
+      resolvedUrlCache.set(url, out);
+      return out;
+    } catch {}
+  }
+  return url;
+}
+
 // Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
 const slotLoader = new THREE.TextureLoader();
-setInterval(() => {
+setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
   const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
   const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
-  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  const finalUrl = await resolveImageUrl(nextPhoto.url);
+  slotMesh.material.map = slotLoader.load(finalUrl);
   slotMesh.material.needsUpdate = true;
-  slotMesh.userData.photo = nextPhoto;
+  slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
   nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
 }, 4000); syncDrawerInputs(); };
@@ -661,15 +702,32 @@ setInterval(() => {
         config.videoUrl = config.videos[0] || '';
         saveConfig(); rebuildOrbitItems();
 
+const resolvedUrlCache = new Map();
+async function resolveImageUrl(url) {
+  if (resolvedUrlCache.has(url)) return resolvedUrlCache.get(url);
+  if (/\.hei[cf]($|\?)/i.test(url) && window.heic2any) {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const converted = await window.heic2any({ blob, toType: 'image/jpeg', quality: 0.88 });
+      const out = URL.createObjectURL(Array.isArray(converted) ? converted[0] : converted);
+      resolvedUrlCache.set(url, out);
+      return out;
+    } catch {}
+  }
+  return url;
+}
+
 // Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
 const slotLoader = new THREE.TextureLoader();
-setInterval(() => {
+setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
   const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
   const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
-  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  const finalUrl = await resolveImageUrl(nextPhoto.url);
+  slotMesh.material.map = slotLoader.load(finalUrl);
   slotMesh.material.needsUpdate = true;
-  slotMesh.userData.photo = nextPhoto;
+  slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
   nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
 }, 4000); applyUI(); syncDrawerInputs();
@@ -722,30 +780,64 @@ document.getElementById('inYear').oninput = e => {
 };
 document.getElementById('inColor').oninput = e => { config.color = e.target.value; saveConfig(); applyUI(); rebuildOrbitItems();
 
+const resolvedUrlCache = new Map();
+async function resolveImageUrl(url) {
+  if (resolvedUrlCache.has(url)) return resolvedUrlCache.get(url);
+  if (/\.hei[cf]($|\?)/i.test(url) && window.heic2any) {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const converted = await window.heic2any({ blob, toType: 'image/jpeg', quality: 0.88 });
+      const out = URL.createObjectURL(Array.isArray(converted) ? converted[0] : converted);
+      resolvedUrlCache.set(url, out);
+      return out;
+    } catch {}
+  }
+  return url;
+}
+
 // Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
 const slotLoader = new THREE.TextureLoader();
-setInterval(() => {
+setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
   const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
   const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
-  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  const finalUrl = await resolveImageUrl(nextPhoto.url);
+  slotMesh.material.map = slotLoader.load(finalUrl);
   slotMesh.material.needsUpdate = true;
-  slotMesh.userData.photo = nextPhoto;
+  slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
   nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
 }, 4000); };
 document.querySelectorAll('.swatch').forEach(s => {
   s.onclick = () => { config.color = s.dataset.color; document.getElementById('inColor').value = config.color; saveConfig(); applyUI(); rebuildOrbitItems();
 
+const resolvedUrlCache = new Map();
+async function resolveImageUrl(url) {
+  if (resolvedUrlCache.has(url)) return resolvedUrlCache.get(url);
+  if (/\.hei[cf]($|\?)/i.test(url) && window.heic2any) {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const converted = await window.heic2any({ blob, toType: 'image/jpeg', quality: 0.88 });
+      const out = URL.createObjectURL(Array.isArray(converted) ? converted[0] : converted);
+      resolvedUrlCache.set(url, out);
+      return out;
+    } catch {}
+  }
+  return url;
+}
+
 // Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
 const slotLoader = new THREE.TextureLoader();
-setInterval(() => {
+setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
   const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
   const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
-  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  const finalUrl = await resolveImageUrl(nextPhoto.url);
+  slotMesh.material.map = slotLoader.load(finalUrl);
   slotMesh.material.needsUpdate = true;
-  slotMesh.userData.photo = nextPhoto;
+  slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
   nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
 }, 4000); };
@@ -754,15 +846,32 @@ document.getElementById('inPhrases').oninput = e => {
   config.phrases = e.target.value.split('\n').map(x => x.trim()).filter(Boolean);
   saveConfig(); rebuildOrbitItems();
 
+const resolvedUrlCache = new Map();
+async function resolveImageUrl(url) {
+  if (resolvedUrlCache.has(url)) return resolvedUrlCache.get(url);
+  if (/\.hei[cf]($|\?)/i.test(url) && window.heic2any) {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const converted = await window.heic2any({ blob, toType: 'image/jpeg', quality: 0.88 });
+      const out = URL.createObjectURL(Array.isArray(converted) ? converted[0] : converted);
+      resolvedUrlCache.set(url, out);
+      return out;
+    } catch {}
+  }
+  return url;
+}
+
 // Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
 const slotLoader = new THREE.TextureLoader();
-setInterval(() => {
+setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
   const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
   const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
-  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  const finalUrl = await resolveImageUrl(nextPhoto.url);
+  slotMesh.material.map = slotLoader.load(finalUrl);
   slotMesh.material.needsUpdate = true;
-  slotMesh.userData.photo = nextPhoto;
+  slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
   nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
 }, 4000);
@@ -785,15 +894,32 @@ document.getElementById('btnLoadDriveFolder').onclick = async () => {
     }
     saveConfig(); rebuildOrbitItems();
 
+const resolvedUrlCache = new Map();
+async function resolveImageUrl(url) {
+  if (resolvedUrlCache.has(url)) return resolvedUrlCache.get(url);
+  if (/\.hei[cf]($|\?)/i.test(url) && window.heic2any) {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const converted = await window.heic2any({ blob, toType: 'image/jpeg', quality: 0.88 });
+      const out = URL.createObjectURL(Array.isArray(converted) ? converted[0] : converted);
+      resolvedUrlCache.set(url, out);
+      return out;
+    } catch {}
+  }
+  return url;
+}
+
 // Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
 const slotLoader = new THREE.TextureLoader();
-setInterval(() => {
+setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
   const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
   const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
-  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  const finalUrl = await resolveImageUrl(nextPhoto.url);
+  slotMesh.material.map = slotLoader.load(finalUrl);
   slotMesh.material.needsUpdate = true;
-  slotMesh.userData.photo = nextPhoto;
+  slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
   nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
 }, 4000); applyUI(); syncDrawerInputs();
@@ -811,15 +937,32 @@ document.getElementById('btnAddPhotoUrl').onclick = () => {
   document.getElementById('inPhotoUrl').value = '';
   saveConfig(); rebuildOrbitItems();
 
+const resolvedUrlCache = new Map();
+async function resolveImageUrl(url) {
+  if (resolvedUrlCache.has(url)) return resolvedUrlCache.get(url);
+  if (/\.hei[cf]($|\?)/i.test(url) && window.heic2any) {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const converted = await window.heic2any({ blob, toType: 'image/jpeg', quality: 0.88 });
+      const out = URL.createObjectURL(Array.isArray(converted) ? converted[0] : converted);
+      resolvedUrlCache.set(url, out);
+      return out;
+    } catch {}
+  }
+  return url;
+}
+
 // Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
 const slotLoader = new THREE.TextureLoader();
-setInterval(() => {
+setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
   const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
   const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
-  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  const finalUrl = await resolveImageUrl(nextPhoto.url);
+  slotMesh.material.map = slotLoader.load(finalUrl);
   slotMesh.material.needsUpdate = true;
-  slotMesh.userData.photo = nextPhoto;
+  slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
   nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
 }, 4000); syncDrawerInputs();
@@ -842,15 +985,32 @@ document.getElementById('inPhotoFile').onchange = async e => {
   }
   saveConfig(); rebuildOrbitItems();
 
+const resolvedUrlCache = new Map();
+async function resolveImageUrl(url) {
+  if (resolvedUrlCache.has(url)) return resolvedUrlCache.get(url);
+  if (/\.hei[cf]($|\?)/i.test(url) && window.heic2any) {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const converted = await window.heic2any({ blob, toType: 'image/jpeg', quality: 0.88 });
+      const out = URL.createObjectURL(Array.isArray(converted) ? converted[0] : converted);
+      resolvedUrlCache.set(url, out);
+      return out;
+    } catch {}
+  }
+  return url;
+}
+
 // Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
 const slotLoader = new THREE.TextureLoader();
-setInterval(() => {
+setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
   const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
   const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
-  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  const finalUrl = await resolveImageUrl(nextPhoto.url);
+  slotMesh.material.map = slotLoader.load(finalUrl);
   slotMesh.material.needsUpdate = true;
-  slotMesh.userData.photo = nextPhoto;
+  slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
   nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
 }, 4000); syncDrawerInputs();
@@ -864,15 +1024,32 @@ document.getElementById('btnAddVideoUrl').onclick = () => {
   document.getElementById('inVideoUrl').value = '';
   saveConfig(); rebuildOrbitItems();
 
+const resolvedUrlCache = new Map();
+async function resolveImageUrl(url) {
+  if (resolvedUrlCache.has(url)) return resolvedUrlCache.get(url);
+  if (/\.hei[cf]($|\?)/i.test(url) && window.heic2any) {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const converted = await window.heic2any({ blob, toType: 'image/jpeg', quality: 0.88 });
+      const out = URL.createObjectURL(Array.isArray(converted) ? converted[0] : converted);
+      resolvedUrlCache.set(url, out);
+      return out;
+    } catch {}
+  }
+  return url;
+}
+
 // Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
 const slotLoader = new THREE.TextureLoader();
-setInterval(() => {
+setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
   const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
   const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
-  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  const finalUrl = await resolveImageUrl(nextPhoto.url);
+  slotMesh.material.map = slotLoader.load(finalUrl);
   slotMesh.material.needsUpdate = true;
-  slotMesh.userData.photo = nextPhoto;
+  slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
   nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
 }, 4000); applyUI(); syncDrawerInputs();
