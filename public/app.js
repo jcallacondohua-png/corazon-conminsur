@@ -54,11 +54,11 @@ const DEFAULT_CONFIG = {
     { url: './media/foto17.heic', caption: 'Recuerdo 17' },
     { url: './media/foto18.heic', caption: 'Recuerdo 18' }
   ],
-  videos: [],
+  videos: ['./media/video1.mp4'],
   letterTitle: 'Para ti en este Año Nuevo',
   letterBody: 'Que este nuevo año llegue lleno de salud, paz, metas cumplidas y momentos inolvidables junto a las personas que más quieres.\n\n¡Feliz Año Nuevo!',
   letterSign: 'Con mucho cariño',
-  videoUrl: '',
+  videoUrl: './media/video1.mp4',
   musicUrl: ''
 };
 
@@ -291,31 +291,53 @@ const orbitGroup = new THREE.Group();
 scene.add(orbitGroup);
 const photoMeshes = [];
 const photoSlotMeshes = [];
+const videoSlotMeshes = [];
+let activePhotoIndices = [];
+let activeVideoIndices = [];
 let nextPhotoIdx = 5;
 let nextSlotToRotate = 0;
+let nextVideoIdx = 3;
+
+function applyAspectScale(mesh, tex) {
+  const img = tex && tex.image;
+  if (!img || !img.width || !img.height) return;
+  const aspect = img.width / img.height;
+  if (aspect > 1.05) {
+    // Horizontal: reduce scale and preserve aspect ratio
+    mesh.scale.set(0.88, (0.88 / aspect) * (1.45 / 1.8), 1);
+  } else {
+    mesh.scale.set(1, (1.45 / 1.8) / aspect, 1);
+  }
+}
 
 function rebuildOrbitItems() {
   while (orbitGroup.children.length) orbitGroup.remove(orbitGroup.children[0]);
   photoMeshes.length = 0;
   photoSlotMeshes.length = 0;
+  videoSlotMeshes.length = 0;
   nextPhotoIdx = 5;
   nextSlotToRotate = 0;
+  nextVideoIdx = 3;
   const loader = new THREE.TextureLoader();
 
   const orbitPhotos = config.photos.slice(0, 5);
+  activePhotoIndices = orbitPhotos.map((_, i) => i);
   const videoList = Array.isArray(config.videos) && config.videos.length
     ? config.videos
     : (config.videoUrl ? [config.videoUrl] : []);
-  const orbitVideos = videoList.filter(v => v && !/youtube\.com|youtu\.be|vimeo\.com/i.test(v)).slice(0, 3);
+  const allValidVideos = videoList.filter(v => v && !/youtube\.com|youtu\.be|vimeo\.com/i.test(v));
+  const orbitVideos = allValidVideos.slice(0, 3);
+  activeVideoIndices = orbitVideos.map((_, i) => i);
   const totalCards = Math.max(1, orbitPhotos.length + orbitVideos.length);
   const radius = 6.2;
 
   orbitPhotos.forEach((p, idx) => {
     const angle = (idx / totalCards) * Math.PI * 2;
-    const tex = loader.load(p.url);
     const frameGeo = new THREE.PlaneGeometry(1.45, 1.8);
-    const frameMat = new THREE.MeshBasicMaterial({ map: tex, color: 0xd4d4d8, side: THREE.DoubleSide, toneMapped: false });
+    const frameMat = new THREE.MeshBasicMaterial({ color: 0xd4d4d8, side: THREE.DoubleSide, toneMapped: false });
     const mesh = new THREE.Mesh(frameGeo, frameMat);
+    const tex = loader.load(p.url, t => applyAspectScale(mesh, t));
+    frameMat.map = tex;
     mesh.position.set(Math.cos(angle) * radius, Math.sin(idx * 1.4) * 0.85, Math.sin(angle) * radius);
     mesh.userData = { photo: p, baseAngle: angle, radius, yOffset: mesh.position.y };
     mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(frameGeo), new THREE.LineBasicMaterial({ color: new THREE.Color(config.color) })));
@@ -332,11 +354,25 @@ function rebuildOrbitItems() {
     const vidEl = document.createElement('video');
     vidEl.src = vSrc;
     vidEl.crossOrigin = 'anonymous';
-    vidEl.loop = true;
+    vidEl.loop = allValidVideos.length <= 3;
     vidEl.muted = true;
     vidEl.playsInline = true;
     vidEl.autoplay = true;
-    vidEl.ontimeupdate = () => { if (vidEl.currentTime >= 50) { vidEl.currentTime = 0; vidEl.play().catch(() => {}); } };
+    vidEl.onended = () => {
+      if (allValidVideos.length <= 3) return;
+      let candidate = nextVideoIdx % allValidVideos.length;
+      let guard = 0;
+      while (activeVideoIndices.includes(candidate) && guard < allValidVideos.length) {
+        candidate = (candidate + 1) % allValidVideos.length;
+        guard++;
+      }
+      activeVideoIndices[vIdx] = candidate;
+      nextVideoIdx = (candidate + 1) % allValidVideos.length;
+      const nextUrl = allValidVideos[candidate];
+      const nextGd = extractDriveId(nextUrl);
+      vidEl.src = nextGd ? `/img?url=${encodeURIComponent(`https://drive.google.com/uc?export=download&id=${nextGd}`)}` : nextUrl;
+      vidEl.play().catch(() => {});
+    };
     vidEl.play().catch(() => {});
     const vTex = new THREE.VideoTexture(vidEl);
     const vGeo = new THREE.PlaneGeometry(1.75, 1.35);
@@ -393,15 +429,23 @@ async function resolveImageUrl(url) {
 const slotLoader = new THREE.TextureLoader();
 setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
-  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
-  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  const slotIdx = nextSlotToRotate % photoSlotMeshes.length;
+  const slotMesh = photoSlotMeshes[slotIdx];
+  let candidate = nextPhotoIdx % config.photos.length;
+  let guard = 0;
+  while (activePhotoIndices.includes(candidate) && guard < config.photos.length) {
+    candidate = (candidate + 1) % config.photos.length;
+    guard++;
+  }
+  activePhotoIndices[slotIdx] = candidate;
+  const nextPhoto = config.photos[candidate];
   const finalUrl = await resolveImageUrl(nextPhoto.url);
-  slotMesh.material.map = slotLoader.load(finalUrl);
+  slotMesh.material.map = slotLoader.load(finalUrl, t => applyAspectScale(slotMesh, t));
   slotMesh.material.needsUpdate = true;
   slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
-  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
-}, 4000);
+  nextPhotoIdx = (candidate + 1) % config.photos.length;
+}, 3000);
 
 // 4. Fireworks & Big Bang Light-Speed Rays
 const fireworks = [];
@@ -677,15 +721,23 @@ async function resolveImageUrl(url) {
 const slotLoader = new THREE.TextureLoader();
 setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
-  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
-  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  const slotIdx = nextSlotToRotate % photoSlotMeshes.length;
+  const slotMesh = photoSlotMeshes[slotIdx];
+  let candidate = nextPhotoIdx % config.photos.length;
+  let guard = 0;
+  while (activePhotoIndices.includes(candidate) && guard < config.photos.length) {
+    candidate = (candidate + 1) % config.photos.length;
+    guard++;
+  }
+  activePhotoIndices[slotIdx] = candidate;
+  const nextPhoto = config.photos[candidate];
   const finalUrl = await resolveImageUrl(nextPhoto.url);
-  slotMesh.material.map = slotLoader.load(finalUrl);
+  slotMesh.material.map = slotLoader.load(finalUrl, t => applyAspectScale(slotMesh, t));
   slotMesh.material.needsUpdate = true;
   slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
-  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
-}, 4000); syncDrawerInputs(); };
+  nextPhotoIdx = (candidate + 1) % config.photos.length;
+}, 3000); syncDrawerInputs(); };
     list.appendChild(row);
   });
 
@@ -722,15 +774,23 @@ async function resolveImageUrl(url) {
 const slotLoader = new THREE.TextureLoader();
 setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
-  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
-  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  const slotIdx = nextSlotToRotate % photoSlotMeshes.length;
+  const slotMesh = photoSlotMeshes[slotIdx];
+  let candidate = nextPhotoIdx % config.photos.length;
+  let guard = 0;
+  while (activePhotoIndices.includes(candidate) && guard < config.photos.length) {
+    candidate = (candidate + 1) % config.photos.length;
+    guard++;
+  }
+  activePhotoIndices[slotIdx] = candidate;
+  const nextPhoto = config.photos[candidate];
   const finalUrl = await resolveImageUrl(nextPhoto.url);
-  slotMesh.material.map = slotLoader.load(finalUrl);
+  slotMesh.material.map = slotLoader.load(finalUrl, t => applyAspectScale(slotMesh, t));
   slotMesh.material.needsUpdate = true;
   slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
-  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
-}, 4000); applyUI(); syncDrawerInputs();
+  nextPhotoIdx = (candidate + 1) % config.photos.length;
+}, 3000); applyUI(); syncDrawerInputs();
       };
       vList.appendChild(row);
     });
@@ -800,15 +860,23 @@ async function resolveImageUrl(url) {
 const slotLoader = new THREE.TextureLoader();
 setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
-  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
-  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  const slotIdx = nextSlotToRotate % photoSlotMeshes.length;
+  const slotMesh = photoSlotMeshes[slotIdx];
+  let candidate = nextPhotoIdx % config.photos.length;
+  let guard = 0;
+  while (activePhotoIndices.includes(candidate) && guard < config.photos.length) {
+    candidate = (candidate + 1) % config.photos.length;
+    guard++;
+  }
+  activePhotoIndices[slotIdx] = candidate;
+  const nextPhoto = config.photos[candidate];
   const finalUrl = await resolveImageUrl(nextPhoto.url);
-  slotMesh.material.map = slotLoader.load(finalUrl);
+  slotMesh.material.map = slotLoader.load(finalUrl, t => applyAspectScale(slotMesh, t));
   slotMesh.material.needsUpdate = true;
   slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
-  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
-}, 4000); };
+  nextPhotoIdx = (candidate + 1) % config.photos.length;
+}, 3000); };
 document.querySelectorAll('.swatch').forEach(s => {
   s.onclick = () => { config.color = s.dataset.color; document.getElementById('inColor').value = config.color; saveConfig(); applyUI(); rebuildOrbitItems();
 
@@ -832,15 +900,23 @@ async function resolveImageUrl(url) {
 const slotLoader = new THREE.TextureLoader();
 setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
-  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
-  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  const slotIdx = nextSlotToRotate % photoSlotMeshes.length;
+  const slotMesh = photoSlotMeshes[slotIdx];
+  let candidate = nextPhotoIdx % config.photos.length;
+  let guard = 0;
+  while (activePhotoIndices.includes(candidate) && guard < config.photos.length) {
+    candidate = (candidate + 1) % config.photos.length;
+    guard++;
+  }
+  activePhotoIndices[slotIdx] = candidate;
+  const nextPhoto = config.photos[candidate];
   const finalUrl = await resolveImageUrl(nextPhoto.url);
-  slotMesh.material.map = slotLoader.load(finalUrl);
+  slotMesh.material.map = slotLoader.load(finalUrl, t => applyAspectScale(slotMesh, t));
   slotMesh.material.needsUpdate = true;
   slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
-  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
-}, 4000); };
+  nextPhotoIdx = (candidate + 1) % config.photos.length;
+}, 3000); };
 });
 document.getElementById('inPhrases').oninput = e => {
   config.phrases = e.target.value.split('\n').map(x => x.trim()).filter(Boolean);
@@ -866,15 +942,23 @@ async function resolveImageUrl(url) {
 const slotLoader = new THREE.TextureLoader();
 setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
-  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
-  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  const slotIdx = nextSlotToRotate % photoSlotMeshes.length;
+  const slotMesh = photoSlotMeshes[slotIdx];
+  let candidate = nextPhotoIdx % config.photos.length;
+  let guard = 0;
+  while (activePhotoIndices.includes(candidate) && guard < config.photos.length) {
+    candidate = (candidate + 1) % config.photos.length;
+    guard++;
+  }
+  activePhotoIndices[slotIdx] = candidate;
+  const nextPhoto = config.photos[candidate];
   const finalUrl = await resolveImageUrl(nextPhoto.url);
-  slotMesh.material.map = slotLoader.load(finalUrl);
+  slotMesh.material.map = slotLoader.load(finalUrl, t => applyAspectScale(slotMesh, t));
   slotMesh.material.needsUpdate = true;
   slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
-  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
-}, 4000);
+  nextPhotoIdx = (candidate + 1) % config.photos.length;
+}, 3000);
 };
 document.getElementById('btnLoadDriveFolder').onclick = async () => {
   const folderUrl = document.getElementById('inDriveFolder').value.trim();
@@ -914,15 +998,23 @@ async function resolveImageUrl(url) {
 const slotLoader = new THREE.TextureLoader();
 setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
-  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
-  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  const slotIdx = nextSlotToRotate % photoSlotMeshes.length;
+  const slotMesh = photoSlotMeshes[slotIdx];
+  let candidate = nextPhotoIdx % config.photos.length;
+  let guard = 0;
+  while (activePhotoIndices.includes(candidate) && guard < config.photos.length) {
+    candidate = (candidate + 1) % config.photos.length;
+    guard++;
+  }
+  activePhotoIndices[slotIdx] = candidate;
+  const nextPhoto = config.photos[candidate];
   const finalUrl = await resolveImageUrl(nextPhoto.url);
-  slotMesh.material.map = slotLoader.load(finalUrl);
+  slotMesh.material.map = slotLoader.load(finalUrl, t => applyAspectScale(slotMesh, t));
   slotMesh.material.needsUpdate = true;
   slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
-  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
-}, 4000); applyUI(); syncDrawerInputs();
+  nextPhotoIdx = (candidate + 1) % config.photos.length;
+}, 3000); applyUI(); syncDrawerInputs();
     alert(`Se cargaron ${data.photos?.length || 0} fotos y ${data.videos?.length || 0} videos.`);
   } catch {
     alert('No se pudo conectar con la carpeta de Google Drive.');
@@ -957,15 +1049,23 @@ async function resolveImageUrl(url) {
 const slotLoader = new THREE.TextureLoader();
 setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
-  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
-  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  const slotIdx = nextSlotToRotate % photoSlotMeshes.length;
+  const slotMesh = photoSlotMeshes[slotIdx];
+  let candidate = nextPhotoIdx % config.photos.length;
+  let guard = 0;
+  while (activePhotoIndices.includes(candidate) && guard < config.photos.length) {
+    candidate = (candidate + 1) % config.photos.length;
+    guard++;
+  }
+  activePhotoIndices[slotIdx] = candidate;
+  const nextPhoto = config.photos[candidate];
   const finalUrl = await resolveImageUrl(nextPhoto.url);
-  slotMesh.material.map = slotLoader.load(finalUrl);
+  slotMesh.material.map = slotLoader.load(finalUrl, t => applyAspectScale(slotMesh, t));
   slotMesh.material.needsUpdate = true;
   slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
-  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
-}, 4000); syncDrawerInputs();
+  nextPhotoIdx = (candidate + 1) % config.photos.length;
+}, 3000); syncDrawerInputs();
 };
 document.getElementById('inPhotoFile').onchange = async e => {
   const files = Array.from(e.target.files || []);
@@ -1005,15 +1105,23 @@ async function resolveImageUrl(url) {
 const slotLoader = new THREE.TextureLoader();
 setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
-  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
-  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  const slotIdx = nextSlotToRotate % photoSlotMeshes.length;
+  const slotMesh = photoSlotMeshes[slotIdx];
+  let candidate = nextPhotoIdx % config.photos.length;
+  let guard = 0;
+  while (activePhotoIndices.includes(candidate) && guard < config.photos.length) {
+    candidate = (candidate + 1) % config.photos.length;
+    guard++;
+  }
+  activePhotoIndices[slotIdx] = candidate;
+  const nextPhoto = config.photos[candidate];
   const finalUrl = await resolveImageUrl(nextPhoto.url);
-  slotMesh.material.map = slotLoader.load(finalUrl);
+  slotMesh.material.map = slotLoader.load(finalUrl, t => applyAspectScale(slotMesh, t));
   slotMesh.material.needsUpdate = true;
   slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
-  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
-}, 4000); syncDrawerInputs();
+  nextPhotoIdx = (candidate + 1) % config.photos.length;
+}, 3000); syncDrawerInputs();
 };
 document.getElementById('btnAddVideoUrl').onclick = () => {
   const url = document.getElementById('inVideoUrl').value.trim();
@@ -1044,15 +1152,23 @@ async function resolveImageUrl(url) {
 const slotLoader = new THREE.TextureLoader();
 setInterval(async () => {
   if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
-  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
-  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  const slotIdx = nextSlotToRotate % photoSlotMeshes.length;
+  const slotMesh = photoSlotMeshes[slotIdx];
+  let candidate = nextPhotoIdx % config.photos.length;
+  let guard = 0;
+  while (activePhotoIndices.includes(candidate) && guard < config.photos.length) {
+    candidate = (candidate + 1) % config.photos.length;
+    guard++;
+  }
+  activePhotoIndices[slotIdx] = candidate;
+  const nextPhoto = config.photos[candidate];
   const finalUrl = await resolveImageUrl(nextPhoto.url);
-  slotMesh.material.map = slotLoader.load(finalUrl);
+  slotMesh.material.map = slotLoader.load(finalUrl, t => applyAspectScale(slotMesh, t));
   slotMesh.material.needsUpdate = true;
   slotMesh.userData.photo = { ...nextPhoto, url: finalUrl };
   nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
-  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
-}, 4000); applyUI(); syncDrawerInputs();
+  nextPhotoIdx = (candidate + 1) % config.photos.length;
+}, 3000); applyUI(); syncDrawerInputs();
 };
 document.getElementById('inMusicUrl').oninput = e => { config.musicUrl = e.target.value.trim(); saveConfig(); };
 document.getElementById('inMusicFile').onchange = e => {
