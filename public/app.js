@@ -54,7 +54,17 @@ const DEFAULT_CONFIG = {
     { url: './media/foto17.heic', caption: 'Recuerdo 17' },
     { url: './media/foto18.heic', caption: 'Recuerdo 18' }
   ],
-  videos: ['./media/video1.mp4'],
+  videos: [
+    './media/video1.mp4',
+    './media/VID-20260130-WA0099%20-%20Trim.mp4',
+    './media/VID-20260130-WA0102%20-%20Trim.mp4',
+    './media/VID-20260218-WA0037%20-%20Trim.mp4',
+    './media/VID-20260515-WA0064(1)%20-%20Trim.mp4',
+    './media/VID-20260530-WA0000%20-%20Trim.mp4',
+    './media/VID-20260530-WA0000.mp4',
+    './media/VID-20260722-WA0051.mp4',
+    './media/WhatsApp%20Video%202026-12-31%20at%2021.19.45%20-%20Trim.mp4'
+  ],
   letterTitle: 'Para ti en este Año Nuevo',
   letterBody: 'Que este nuevo año llegue lleno de salud, paz, metas cumplidas y momentos inolvidables junto a las personas que más quieres.\n\n¡Feliz Año Nuevo!',
   letterSign: 'Con mucho cariño',
