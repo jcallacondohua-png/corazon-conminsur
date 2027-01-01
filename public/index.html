@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Corazón de Año Nuevo</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --accent: #f5c542;
+      --accent-soft: rgba(245, 197, 66, 0.25);
+      --glass: rgba(10, 12, 24, 0.65);
+      --border: rgba(255, 255, 255, 0.16);
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #03040a; color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    #scene-container { position: fixed; inset: 0; z-index: 1; }
+
+    /* Top HUD */
+    .hud-top {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+      padding: 14px 18px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px;
+      pointer-events: none;
+    }
+    .hud-title-box {
+      pointer-events: auto;
+      background: var(--glass); backdrop-filter: blur(10px);
+      border: 1px solid var(--border); border-radius: 14px;
+      padding: 10px 14px; max-width: 420px;
+    }
+    .hud-tag {
+      display: inline-block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--accent); margin-bottom: 2px;
+    }
+    .hud-title { margin: 0; font-size: 1.1rem; font-weight: 700; }
+    .hud-subtitle { margin: 2px 0 0; font-size: 0.8rem; color: var(--muted); }
+
+    .hud-actions {
+      pointer-events: auto;
+      display: flex; flex-wrap: wrap; gap: 8px;
+    }
+    .btn {
+      background: var(--glass); backdrop-filter: blur(10px);
+      color: var(--text); border: 1px solid var(--border);
+      padding: 8px 13px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+      cursor: pointer; transition: transform 0.15s, border-color 0.2s, background 0.2s;
+    }
+    .btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .btn.active { background: var(--accent-soft); border-color: var(--accent); color: #fff; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #f97316);
+      color: #0b0f19; border: none; font-weight: 700;
+      box-shadow: 0 6px 24px rgba(245, 197, 66, 0.35);
+    }
+
+    /* Bottom CTA */
+    .hud-bottom {
+      position: fixed; bottom: 22px; left: 0; right: 0; z-index: 10;
+      display: flex; justify-content: center; pointer-events: none;
+    }
+    .hud-bottom .btn-primary {
+      pointer-events: auto; padding: 12px 26px; font-size: 0.95rem;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 30;
+      background: rgba(2, 4, 12, 0.78); backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; padding: 18px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: #0d1224; border: 1px solid var(--border); border-radius: 18px;
+      max-width: 620px; width: 100%; max-height: 88vh; overflow-y: auto;
+      padding: 24px; position: relative; box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+    }
+    .modal-close {
+      position: absolute; top: 14px; right: 14px;
+      background: rgba(255,255,255,0.08); border: 1px solid var(--border);
+      color: #fff; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 1rem;
+    }
+    .letter-title { margin: 0 0 12px; color: var(--accent); font-size: 1.4rem; }
+    .letter-body { white-space: pre-wrap; line-height: 1.65; color: #e2e8f0; font-size: 0.96rem; }
+    .letter-sign { margin-top: 18px; font-weight: 700; color: var(--accent); text-align: right; }
+    .letter-video { margin-top: 18px; border-radius: 12px; overflow: hidden; background: #000; }
+    .letter-video iframe, .letter-video video { width: 100%; aspect-ratio: 16/9; display: block; border: 0; }
+
+    /* Photo Viewer */
+    .photo-viewer-img { width: 100%; max-height: 75vh; object-fit: contain; border-radius: 12px; display: block; }
+    .photo-viewer-caption { text-align: center; margin-top: 10px; color: var(--muted); font-size: 0.9rem; }
+
+    /* Customizer Drawer */
+    .drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; width: 360px; max-width: 92vw;
+      z-index: 40; background: #0b1020; border-left: 1px solid var(--border);
+      transform: translateX(100%); transition: transform 0.28s ease;
+      display: flex; flex-direction: column;
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-header {
+      padding: 16px 18px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .drawer-header h2 { margin: 0; font-size: 1.05rem; color: var(--accent); }
+    .drawer-body { padding: 16px 18px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+    .field label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    .field input[type="text"], .field input[type="url"], .field textarea, .field select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.05);
+      color: #fff; font-size: 0.85rem; font-family: inherit;
+    }
+    .field textarea { min-height: 78px; resize: vertical; }
+    .palette-row { display: flex; gap: 8px; align-items: center; }
+    .swatch {
+      width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; cursor: pointer;
+    }
+    .swatch.active { border-color: #fff; transform: scale(1.1); }
+    .photo-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+    .photo-item {
+      display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.04);
+      padding: 6px 8px; border-radius: 8px; font-size: 0.78rem;
+    }
+    .photo-item img { width: 34px; height: 34px; object-fit: cover; border-radius: 6px; }
+    .photo-item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .drawer-footer {
+      padding: 14px 18px; border-top: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; gap: 8px;
+    }
+    .drawer-footer .btn { flex: 1; text-align: center; }
+    /* Intro & Big Bang */
+    #introOverlay {
+      position: fixed; inset: 0; z-index: 50; background: #000;
+      display: flex; align-items: center; justify-content: center;
+      transition: opacity 0.8s ease;
+    }
+    #introOverlay.hidden { opacity: 0; pointer-events: none; }
+    #btnStartIntro {
+      padding: 16px 44px; font-size: 1.15rem; font-weight: 700; letter-spacing: 0.08em;
+      text-transform: uppercase; border-radius: 999px; border: 1px solid var(--accent);
+      background: radial-gradient(circle, rgba(245,197,66,0.28), rgba(0,0,0,0.9));
+      color: #fff; cursor: pointer;
+      box-shadow: 0 0 32px rgba(245, 197, 66, 0.45);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    #btnStartIntro:hover { transform: scale(1.06); box-shadow: 0 0 50px rgba(245, 197, 66, 0.75); }
+    #bigBangFlash {
+      position: fixed; inset: 0; z-index: 45; pointer-events: none; opacity: 0;
+      background: radial-gradient(circle, #ffffff 0%, #fef08a 35%, rgba(245,197,66,0.4) 65%, transparent 100%);
+      transition: opacity 1.4s ease-out;
+    }
+    #bigBangFlash.boom { opacity: 1; transition: none; }
+  </style>
+</head>
+<body>
+  <div id="introOverlay"><button id="btnStartIntro">Abrir</button></div>
+  <div id="bigBangFlash"></div>
+  <div id="scene-container"></div>
+
+  <header class="hud-top">
+    <div class="hud-title-box">
+      <span class="hud-tag" id="uiTag">Colección Año Nuevo</span>
+      <h1 class="hud-title" id="uiTitle">Corazón de Año Nuevo</h1>
+      <p class="hud-subtitle" id="uiSubtitle">Toca la pantalla para lanzar fuegos artificiales</p>
+    </div>
+    <div class="hud-actions">
+      <button class="btn" id="btnReplay">Repetir</button>
+      <button class="btn" id="btnMusic">Música: Off</button>
+      <button class="btn" id="btnCustomize">Personalizar</button>
+      <button class="btn" id="btnWhatsApp">WhatsApp</button>
+    </div>
+  </header>
+
+  <div class="hud-bottom">
+    <button class="btn btn-primary" id="btnOpenLetter">Abrir mi carta</button>
+  </div>
+
+  <!-- Letter Modal -->
+  <div class="modal-backdrop" id="letterModal">
+    <div class="modal-card">
+      <button class="modal-close" id="closeLetter">&times;</button>
+      <h2 class="letter-title" id="uiLetterTitle"></h2>
+      <div class="letter-body" id="uiLetterBody"></div>
+      <div class="letter-sign" id="uiLetterSign"></div>
+      <div class="letter-video" id="uiLetterVideo" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- Photo Viewer Modal -->
+  <div class="modal-backdrop" id="photoModal">
+    <div class="modal-card" style="max-width:520px;">
+      <button class="modal-close" id="closePhoto">&times;</button>
+      <img class="photo-viewer-img" id="viewerImg" src="" alt="Recuerdo" />
+      <div class="photo-viewer-caption" id="viewerCaption"></div>
+    </div>
+  </div>
+
+  <!-- Customizer Drawer -->
+  <aside class="drawer" id="customizerDrawer">
+    <div class="drawer-header">
+      <h2>Personalizar</h2>
+      <button class="modal-close" id="closeDrawer" style="position:static;">&times;</button>
+    </div>
+    <div class="drawer-body">
+      <div class="field"><label>Etiqueta</label><input type="text" id="inTag" /></div>
+      <div class="field"><label>Título</label><input type="text" id="inTitle" /></div>
+      <div class="field"><label>Subtítulo</label><input type="text" id="inSubtitle" /></div>
+      <div class="field"><label>Año (partículas)</label><input type="text" id="inYear" maxlength="8" /></div>
+      <div class="field">
+        <label>Paleta de color</label>
+        <div class="palette-row" id="paletteRow">
+          <div class="swatch" data-color="#f5c542" style="background:#f5c542;" title="Dorado"></div>
+          <div class="swatch" data-color="#f472b6" style="background:#f472b6;" title="Rosa"></div>
+          <div class="swatch" data-color="#38bdf8" style="background:#38bdf8;" title="Celeste"></div>
+          <div class="swatch" data-color="#a78bfa" style="background:#a78bfa;" title="Violeta"></div>
+          <input type="color" id="inColor" style="width:36px;height:28px;border:0;background:none;cursor:pointer;" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Frases en órbita (una por línea)</label>
+        <textarea id="inPhrases"></textarea>
+      </div>
+      <div class="field">
+        <label>Carpeta de Google Drive (carga varias fotos y video)</label>
+        <div style="display:flex;gap:6px;">
+          <input type="url" id="inDriveFolder" placeholder="https://drive.google.com/drive/folders/..." />
+          <button class="btn" id="btnLoadDriveFolder" style="white-space:nowrap;">Cargar</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Fotos en órbita (URL o archivo local)</label>
+        <div style="display:flex;gap:6px;">
+          <input type="url" id="inPhotoUrl" placeholder="https://..." />
+          <button class="btn" id="btnAddPhotoUrl" style="white-space:nowrap;">+ URL</button>
+        </div>
+        <input type="file" id="inPhotoFile" accept="image/*,.heic,.heif" multiple style="margin-top:6px;font-size:0.78rem;" />
+        <div class="photo-list" id="photoList"></div>
+      </div>
+      <div class="field"><label>Título de la carta</label><input type="text" id="inLetterTitle" /></div>
+      <div class="field"><label>Mensaje de la carta</label><textarea id="inLetterBody"></textarea></div>
+      <div class="field"><label>Firma</label><input type="text" id="inLetterSign" /></div>
+      <div class="field">
+        <label>Videos (bucle de 50s — Google Drive, YouTube, Vimeo o MP4)</label>
+        <div style="display:flex;gap:6px;">
+          <input type="url" id="inVideoUrl" placeholder="https://drive.google.com/file/d/..." />
+          <button class="btn" id="btnAddVideoUrl" style="white-space:nowrap;">+ URL</button>
+        </div>
+        <div class="photo-list" id="videoList"></div>
+      </div>
+      <div class="field">
+        <label>Música personalizada (URL MP3/OGG o archivo)</label>
+        <input type="url" id="inMusicUrl" placeholder="Opcional (por defecto: melodía ambiental)" />
+        <input type="file" id="inMusicFile" accept="audio/*" style="margin-top:6px;font-size:0.78rem;" />
+      </div>
+    </div>
+    <div class="drawer-footer">
+      <button class="btn" id="btnCopyLink">Copiar enlace</button>
+      <button class="btn btn-primary" id="btnDrawerWhatsApp">Enviar por WhatsApp</button>
+    </div>
+  </aside>
+
+  <script src="https://unpkg.com/heic2any@0.0.4/dist/heic2any.min.js"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
