@@ -69,7 +69,8 @@ const DEFAULT_CONFIG = {
   letterBody: 'Que este nuevo año llegue lleno de salud, paz, metas cumplidas y momentos inolvidables junto a las personas que más quieres.\n\n¡Feliz Año Nuevo!',
   letterSign: 'Con mucho cariño',
   videoUrl: './media/video1.mp4',
-  musicUrl: ''
+  musicUrl: '',
+  musicPlaylist: ['./media/musica1.mp3', './media/musica2.mp3']
 };
 
 function loadConfig() {
@@ -619,7 +620,21 @@ window.addEventListener('resize', () => {
   composer.setSize(window.innerWidth, window.innerHeight);
 });
 
-let audioCtx = null, ambientTimer = null, customAudio = null, musicOn = false;
+let audioCtx = null, ambientTimer = null, customAudio = null, musicOn = false, playlistIdx = 0;
+function playNextTrack() {
+  const list = config.musicUrl
+    ? [config.musicUrl]
+    : (Array.isArray(config.musicPlaylist) && config.musicPlaylist.length ? config.musicPlaylist : []);
+  if (!list.length || !musicOn) return;
+  if (customAudio) { customAudio.pause(); customAudio = null; }
+  customAudio = new Audio(list[playlistIdx % list.length]);
+  customAudio.onended = () => {
+    playlistIdx = (playlistIdx + 1) % list.length;
+    playNextTrack();
+  };
+  customAudio.play().catch(() => {});
+}
+
 function toggleMusic() {
   const btn = document.getElementById('btnMusic');
   if (musicOn) {
@@ -633,10 +648,9 @@ function toggleMusic() {
   musicOn = true;
   btn.textContent = 'Música: On';
   btn.classList.add('active');
-  if (config.musicUrl) {
-    customAudio = new Audio(config.musicUrl);
-    customAudio.loop = true;
-    customAudio.play().catch(() => {});
+  const hasTracks = config.musicUrl || (Array.isArray(config.musicPlaylist) && config.musicPlaylist.length);
+  if (hasTracks) {
+    playNextTrack();
     return;
   }
   audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
@@ -816,6 +830,21 @@ document.getElementById('btnStartIntro').onclick = () => {
   document.getElementById('introOverlay').classList.add('hidden');
   spawnWarpRays();
   spawnFirework(new THREE.Vector3(0, 0.5, 0));
+  if (!musicOn) {
+    // Play ambient intro sound for 4 seconds, then start the 2-song playlist
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(261.63, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(523.25, audioCtx.currentTime + 2.5);
+    gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.08, audioCtx.currentTime + 0.5);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 4.0);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 4.0);
+    setTimeout(() => { if (!musicOn) toggleMusic(); }, 4000);
+  }
 };
 document.getElementById('btnReplay').onclick = () => { startTime = performance.now(); };
 document.getElementById('btnMusic').onclick = toggleMusic;
