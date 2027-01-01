@@ -35,10 +35,11 @@ const DEFAULT_CONFIG = {
   color: '#f5c542',
   phrases: ['Feliz Año Nuevo', 'Salud y alegría', 'Nuevos sueños', 'Siempre juntos'],
   photos: [
-    { url: createDefaultArtPhoto('Brindis 2027', '#1e1b4b', '#be185d'), caption: 'Brindis 2027' },
-    { url: createDefaultArtPhoto('Buenos Deseos', '#0f172a', '#0284c7'), caption: 'Buenos Deseos' },
-    { url: createDefaultArtPhoto('Luz y Esperanza', '#3b0764', '#d97706'), caption: 'Luz y Esperanza' },
-    { url: createDefaultArtPhoto('Momentos Únicos', '#064e3b', '#2563eb'), caption: 'Momentos Únicos' }
+    { url: './media/foto1.jpg', caption: 'Recuerdo 1' },
+    { url: './media/foto2.jpg', caption: 'Recuerdo 2' },
+    { url: './media/foto3.jpg', caption: 'Recuerdo 3' },
+    { url: './media/foto4.jpg', caption: 'Recuerdo 4' },
+    { url: './media/foto5.jpg', caption: 'Recuerdo 5' }
   ],
   videos: [],
   letterTitle: 'Para ti en este Año Nuevo',
