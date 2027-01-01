@@ -39,7 +39,13 @@ const DEFAULT_CONFIG = {
     { url: './media/foto2.jpg', caption: 'Recuerdo 2' },
     { url: './media/foto3.jpg', caption: 'Recuerdo 3' },
     { url: './media/foto4.jpg', caption: 'Recuerdo 4' },
-    { url: './media/foto5.jpg', caption: 'Recuerdo 5' }
+    { url: './media/foto5.jpg', caption: 'Recuerdo 5' },
+    { url: './media/foto6.jpg', caption: 'Recuerdo 6' },
+    { url: './media/foto7.jpg', caption: 'Recuerdo 7' },
+    { url: './media/foto8.jpg', caption: 'Recuerdo 8' },
+    { url: './media/foto9.jpg', caption: 'Recuerdo 9' },
+    { url: './media/foto10.jpg', caption: 'Recuerdo 10' },
+    { url: './media/foto11.jpg', caption: 'Recuerdo 11' }
   ],
   videos: [],
   letterTitle: 'Para ti en este Año Nuevo',
@@ -277,10 +283,16 @@ scene.add(jupiterRing);
 const orbitGroup = new THREE.Group();
 scene.add(orbitGroup);
 const photoMeshes = [];
+const photoSlotMeshes = [];
+let nextPhotoIdx = 5;
+let nextSlotToRotate = 0;
 
 function rebuildOrbitItems() {
   while (orbitGroup.children.length) orbitGroup.remove(orbitGroup.children[0]);
   photoMeshes.length = 0;
+  photoSlotMeshes.length = 0;
+  nextPhotoIdx = 5;
+  nextSlotToRotate = 0;
   const loader = new THREE.TextureLoader();
 
   const orbitPhotos = config.photos.slice(0, 5);
@@ -302,6 +314,7 @@ function rebuildOrbitItems() {
     mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(frameGeo), new THREE.LineBasicMaterial({ color: new THREE.Color(config.color) })));
     orbitGroup.add(mesh);
     photoMeshes.push(mesh);
+    photoSlotMeshes.push(mesh);
   });
 
   orbitVideos.forEach((vUrl, vIdx) => {
@@ -352,6 +365,19 @@ function rebuildOrbitItems() {
   });
 }
 rebuildOrbitItems();
+
+// Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
+const slotLoader = new THREE.TextureLoader();
+setInterval(() => {
+  if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
+  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
+  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  slotMesh.material.needsUpdate = true;
+  slotMesh.userData.photo = nextPhoto;
+  nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
+  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
+}, 4000);
 
 // 4. Fireworks & Big Bang Light-Speed Rays
 const fireworks = [];
@@ -605,7 +631,20 @@ function syncDrawerInputs() {
     const row = document.createElement('div');
     row.className = 'photo-item';
     row.innerHTML = `<img src="${p.url}" /><span>${p.caption || 'Foto ' + (idx + 1)}</span><button class="btn" style="padding:3px 8px;">&times;</button>`;
-    row.querySelector('button').onclick = () => { config.photos.splice(idx, 1); saveConfig(); rebuildOrbitItems(); syncDrawerInputs(); };
+    row.querySelector('button').onclick = () => { config.photos.splice(idx, 1); saveConfig(); rebuildOrbitItems();
+
+// Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
+const slotLoader = new THREE.TextureLoader();
+setInterval(() => {
+  if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
+  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
+  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  slotMesh.material.needsUpdate = true;
+  slotMesh.userData.photo = nextPhoto;
+  nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
+  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
+}, 4000); syncDrawerInputs(); };
     list.appendChild(row);
   });
 
@@ -620,7 +659,20 @@ function syncDrawerInputs() {
       row.querySelector('button').onclick = () => {
         config.videos = videos.filter((__, i) => i !== idx);
         config.videoUrl = config.videos[0] || '';
-        saveConfig(); rebuildOrbitItems(); applyUI(); syncDrawerInputs();
+        saveConfig(); rebuildOrbitItems();
+
+// Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
+const slotLoader = new THREE.TextureLoader();
+setInterval(() => {
+  if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
+  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
+  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  slotMesh.material.needsUpdate = true;
+  slotMesh.userData.photo = nextPhoto;
+  nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
+  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
+}, 4000); applyUI(); syncDrawerInputs();
       };
       vList.appendChild(row);
     });
@@ -668,13 +720,52 @@ document.getElementById('inYear').oninput = e => {
   generateStarAndYearPoints(config.year);
   saveConfig();
 };
-document.getElementById('inColor').oninput = e => { config.color = e.target.value; saveConfig(); applyUI(); rebuildOrbitItems(); };
+document.getElementById('inColor').oninput = e => { config.color = e.target.value; saveConfig(); applyUI(); rebuildOrbitItems();
+
+// Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
+const slotLoader = new THREE.TextureLoader();
+setInterval(() => {
+  if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
+  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
+  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  slotMesh.material.needsUpdate = true;
+  slotMesh.userData.photo = nextPhoto;
+  nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
+  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
+}, 4000); };
 document.querySelectorAll('.swatch').forEach(s => {
-  s.onclick = () => { config.color = s.dataset.color; document.getElementById('inColor').value = config.color; saveConfig(); applyUI(); rebuildOrbitItems(); };
+  s.onclick = () => { config.color = s.dataset.color; document.getElementById('inColor').value = config.color; saveConfig(); applyUI(); rebuildOrbitItems();
+
+// Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
+const slotLoader = new THREE.TextureLoader();
+setInterval(() => {
+  if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
+  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
+  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  slotMesh.material.needsUpdate = true;
+  slotMesh.userData.photo = nextPhoto;
+  nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
+  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
+}, 4000); };
 });
 document.getElementById('inPhrases').oninput = e => {
   config.phrases = e.target.value.split('\n').map(x => x.trim()).filter(Boolean);
   saveConfig(); rebuildOrbitItems();
+
+// Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
+const slotLoader = new THREE.TextureLoader();
+setInterval(() => {
+  if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
+  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
+  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  slotMesh.material.needsUpdate = true;
+  slotMesh.userData.photo = nextPhoto;
+  nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
+  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
+}, 4000);
 };
 document.getElementById('btnLoadDriveFolder').onclick = async () => {
   const folderUrl = document.getElementById('inDriveFolder').value.trim();
@@ -692,7 +783,20 @@ document.getElementById('btnLoadDriveFolder').onclick = async () => {
       config.videos = data.videos.slice(0, 3).map(v => v.url);
       config.videoUrl = data.videos[0].url;
     }
-    saveConfig(); rebuildOrbitItems(); applyUI(); syncDrawerInputs();
+    saveConfig(); rebuildOrbitItems();
+
+// Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
+const slotLoader = new THREE.TextureLoader();
+setInterval(() => {
+  if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
+  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
+  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  slotMesh.material.needsUpdate = true;
+  slotMesh.userData.photo = nextPhoto;
+  nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
+  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
+}, 4000); applyUI(); syncDrawerInputs();
     alert(`Se cargaron ${data.photos?.length || 0} fotos y ${data.videos?.length || 0} videos.`);
   } catch {
     alert('No se pudo conectar con la carpeta de Google Drive.');
@@ -705,7 +809,20 @@ document.getElementById('btnAddPhotoUrl').onclick = () => {
   if (!rawUrl) return;
   config.photos.push({ url: normalizePhotoUrl(rawUrl), caption: 'Recuerdo' });
   document.getElementById('inPhotoUrl').value = '';
-  saveConfig(); rebuildOrbitItems(); syncDrawerInputs();
+  saveConfig(); rebuildOrbitItems();
+
+// Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
+const slotLoader = new THREE.TextureLoader();
+setInterval(() => {
+  if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
+  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
+  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  slotMesh.material.needsUpdate = true;
+  slotMesh.userData.photo = nextPhoto;
+  nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
+  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
+}, 4000); syncDrawerInputs();
 };
 document.getElementById('inPhotoFile').onchange = async e => {
   const files = Array.from(e.target.files || []);
@@ -723,7 +840,20 @@ document.getElementById('inPhotoFile').onchange = async e => {
       r.readAsDataURL(blob);
     });
   }
-  saveConfig(); rebuildOrbitItems(); syncDrawerInputs();
+  saveConfig(); rebuildOrbitItems();
+
+// Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
+const slotLoader = new THREE.TextureLoader();
+setInterval(() => {
+  if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
+  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
+  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  slotMesh.material.needsUpdate = true;
+  slotMesh.userData.photo = nextPhoto;
+  nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
+  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
+}, 4000); syncDrawerInputs();
 };
 document.getElementById('btnAddVideoUrl').onclick = () => {
   const url = document.getElementById('inVideoUrl').value.trim();
@@ -732,7 +862,20 @@ document.getElementById('btnAddVideoUrl').onclick = () => {
   config.videos.push(url);
   config.videoUrl = config.videos[0];
   document.getElementById('inVideoUrl').value = '';
-  saveConfig(); rebuildOrbitItems(); applyUI(); syncDrawerInputs();
+  saveConfig(); rebuildOrbitItems();
+
+// Rotate 1 of the 5 visible photo slots every 4 seconds with unseen photos
+const slotLoader = new THREE.TextureLoader();
+setInterval(() => {
+  if (config.photos.length <= 5 || !photoSlotMeshes.length) return;
+  const slotMesh = photoSlotMeshes[nextSlotToRotate % photoSlotMeshes.length];
+  const nextPhoto = config.photos[nextPhotoIdx % config.photos.length];
+  slotMesh.material.map = slotLoader.load(nextPhoto.url);
+  slotMesh.material.needsUpdate = true;
+  slotMesh.userData.photo = nextPhoto;
+  nextSlotToRotate = (nextSlotToRotate + 1) % photoSlotMeshes.length;
+  nextPhotoIdx = (nextPhotoIdx + 1) % config.photos.length;
+}, 4000); applyUI(); syncDrawerInputs();
 };
 document.getElementById('inMusicUrl').oninput = e => { config.musicUrl = e.target.value.trim(); saveConfig(); };
 document.getElementById('inMusicFile').onchange = e => {
